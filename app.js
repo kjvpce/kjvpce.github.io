@@ -143,12 +143,17 @@ async function getTimings(b, c) {
 }
 
 /* ---------- AI 朗讀錄音（Kokoro 英式男聲 Fable，放在 kjvpce/audio-ot、audio-nt） ---------- */
-const FABLE_BASE = { ot: '/audio-ot/', nt: '/audio-nt/' };
-const FABLE_CACHE = 'fable-v1';
-const fableUrl = (b, c, ext) => `${FABLE_BASE[b < 39 ? 'ot' : 'nt']}${String(b + 1).padStart(2, '0')}/${String(c).padStart(3, '0')}${ext}`;
+// 兩種預錄的 AI 聲音：Fable（英式男聲）、Emma（英式女聲）
+const KVOICES = {
+  fable: { name: 'Fable', base: { ot: '/audio-ot/', nt: '/audio-nt/' }, cache: 'fable-v1', key: 'ft2' },
+  emma: { name: 'Emma', base: { ot: '/audio-emma-ot/', nt: '/audio-emma-nt/' }, cache: 'emma-v1', key: 'ft3e' }
+};
+// 目前用哪一個預錄聲音（選 Scourby 時，沒有錄音的地方也用它）
+const kv = () => KVOICES[settings.voice === 'emma' || (settings.voice !== 'fable' && settings.ai2 === 'emma') ? 'emma' : 'fable'];
+const fableUrl = (b, c, ext) => `${kv().base[b < 39 ? 'ot' : 'nt']}${String(b + 1).padStart(2, '0')}/${String(c).padStart(3, '0')}${ext}`;
 const fableMem = new Map();
 async function getFableTimings(b, c) {
-  const key = `ft2:${b}:${c}`;
+  const key = `${kv().key}:${b}:${c}`;
   if (fableMem.has(key)) return fableMem.get(key);
   let raw = await idbGet(key);
   if (!raw) {
@@ -168,11 +173,11 @@ async function getFableTimings(b, c) {
 function voiceFor(b) {
   if (settings.voice === 'ai') return 'ai';
   if (settings.voice === 'real' && MyRec.has(b)) return 'real';
-  return 'fable';
+  return 'fable';   // 預錄 AI（Fable 或 Emma，見 kv()）
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.019';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.020';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -378,7 +383,7 @@ const player = {
       if (seg && url) { this.playReal(it, seg, tm, tk, url, 'real'); return; }
       mode = 'fable';  // 這一節沒有錄音 → 改用 Fable
     }
-    if (mode === 'fable' && !this.realFailed.has(`fable:${it.b}:${it.c}`)) {
+    if (mode === 'fable' && !this.realFailed.has(`${kv().name}:${it.b}:${it.c}`)) {
       const tm = await getFableTimings(it.b, it.c);
       if (tk !== this.token) return;
       const seg = tm && tm.get(it.v);
@@ -404,7 +409,7 @@ const player = {
 
   },
   playReal(it, seg, tm, tk, url, mode) {
-    const label = mode === 'fable' ? 'Reading · Fable' : 'Reading · Scourby';
+    const label = mode === 'fable' ? `Reading · ${kv().name}` : 'Reading · Scourby';
     const a = realAudio;
     if (this.audio && this.audio !== a) { try { this.audio.pause(); } catch (e) { } }
     this.audio = a;
@@ -415,7 +420,7 @@ const player = {
     a.onended = () => { if (tk === this.token) this.finishReal(tk); };
     a.onerror = () => {
       if (tk !== this.token) return;
-      this.realFailed.add(`${mode}:${it.b}:${it.c}`);  // 錄音讀不到 → 這一章改用別的聲音
+      this.realFailed.add(`${mode === 'fable' ? kv().name : mode}:${it.b}:${it.c}`);  // 錄音讀不到 → 這一章改用別的聲音
       this.playCurrent();
     };
     a.onplaying = () => { if (tk === this.token) updatePlayerUI(label); };
@@ -809,7 +814,7 @@ function renderHome() {
     ${last ? `<p><a href="#/c/${last.b}/${last.c}">繼續閱讀 Continue：${esc(BOOK_EN_NAME[last.b])} ${last.c}｜${esc(BOOKS[last.b][1])}</a></p>` : ''}
     <h2>舊約 Old Testament（39）</h2><div class="hgrid">${grid(0, OT_COUNT)}</div>
     <h2>新約 New Testament（27）</h2><div class="hgrid">${grid(OT_COUNT, 66)}</div>
-    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable，Apache 2.0）</footer>`;
+    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma，Apache 2.0）</footer>`;
   $('#jumpBtn').onclick = () => openJump(last ? { b: last.b, c: last.c } : null);
   fitBookNames();
   setupRangeBox();
@@ -834,7 +839,7 @@ function renderBook(b) {
 }
 async function bookCachedCount(b) {
   try {
-    const cache = await caches.open(FABLE_CACHE);
+    const cache = await caches.open(kv().cache);
     let n = 0;
     for (let c = 1; c <= BOOKS[b][2]; c++) if (await cache.match(new URL(fableUrl(b, c, '.m4a'), location.href).href)) n++;
     return n;
@@ -845,7 +850,7 @@ async function setupBookDownload(b) {
   const n = BOOKS[b][2];
   const box = document.createElement('div');
   box.className = 'box'; box.style.marginTop = '16px';
-  box.innerHTML = `<div>離線收聽 Offline：已下載 <b id="bkN">…</b> / ${n} 章 Fable 朗讀</div>
+  box.innerHTML = `<div>離線收聽 Offline：已下載 <b id="bkN">…</b> / ${n} 章 ${kv().name} 朗讀</div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" id="bkDl" type="button">下載這卷 Download</button><span id="bkMsg" class="muted" style="font-size:14px"></span></div>
     <div class="progress"><div id="bkBar"></div></div>`;
   view().appendChild(box);
@@ -856,7 +861,7 @@ async function setupBookDownload(b) {
   show(k0);
   $('#bkDl').onclick = async () => {
     const btn = $('#bkDl'); btn.disabled = true; btn.textContent = '下載中… Downloading';
-    const cache = await caches.open(FABLE_CACHE);
+    const cache = await caches.open(kv().cache);
     let k = 0, fail = 0;
     for (let c = 1; c <= n; c++) {
       try {
@@ -1139,11 +1144,12 @@ async function renderSettings() {
     <div class="box">
       <div style="margin-bottom:8px">朗讀聲音 Voice</div>
       <div class="seg" id="voiceSeg" style="margin-bottom:6px">
-        <button type="button" data-voice="fable" class="${settings.voice === 'fable' ? 'on' : ''}">Fable</button>
+        <button type="button" data-voice="fable" class="${settings.voice === 'fable' ? 'on' : ''}">Fable（男）</button>
+        <button type="button" data-voice="emma" class="${settings.voice === 'emma' ? 'on' : ''}">Emma（女）</button>
         <button type="button" data-voice="real" class="${settings.voice === 'real' ? 'on' : ''}">Scourby</button>
         <button type="button" data-voice="ai" class="${settings.voice === 'ai' ? 'on' : ''}">手機 Device</button>
       </div>
-      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable：AI 英式男聲，預先錄好，需要網路或先下載該卷。<br>Scourby：真人朗讀，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 Fable。<br>手機：用手機內建語音，不需網路。</div>
+      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲，預先錄好，需要網路或先下載該卷。<br>Scourby：真人朗讀，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
       <div class="muted" style="font-size:13px;margin-bottom:6px">手機語音的聲音 Device voice：</div>
       <select id="voiceSel" style="width:100%"></select>
       <div style="margin:12px 0 8px">速度 Speed：<b id="rateVal">${settings.rate}</b>×</div>
@@ -1166,7 +1172,7 @@ async function renderSettings() {
       <div class="progress"><div id="dlBar" style="width:${Math.round(n / 66 * 100)}%"></div></div>
       <div id="dlMsg" class="muted" style="font-size:14px;margin-top:6px"></div>
     </div>
-    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable，Apache 2.0）<br>版本 Version ${APP_VER}</footer>`;
+    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma，Apache 2.0）<br>版本 Version ${APP_VER}</footer>`;
   const setFs = d => { settings.fs = Math.min(32, Math.max(14, settings.fs + d)); saveSettings(); $('#fsVal').textContent = settings.fs; };
   $('#fsDown').onclick = () => setFs(-1);
   $('#fsUp').onclick = () => setFs(+1);
@@ -1190,7 +1196,9 @@ async function renderSettings() {
     $('#rateSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
   });
   if ($('#voiceSeg')) $('#voiceSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
-    settings.voice = btn.dataset.voice; saveSettings(); player.stop();
+    settings.voice = btn.dataset.voice;
+    if (settings.voice === 'fable' || settings.voice === 'emma') settings.ai2 = settings.voice;
+    saveSettings(); player.stop(); resetDedication();
     $('#voiceSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
   });
   $('#recImport').onclick = () => {
@@ -1257,6 +1265,7 @@ async function getFront() {
 const fmtFront = t => esc(t).replace(/&lt;(\/?[bi])&gt;/g, '<$1>').replace(/\n/g, '<br>');
 const dedAudio = new Audio(); dedAudio.preload = 'none';
 let dedTimer = 0, dedParas = null;
+function resetDedication() { stopDedication(); dedParas = null; dedAudio.removeAttribute('src'); }
 function stopDedication() {
   try { dedAudio.pause(); } catch (e) { }
   clearInterval(dedTimer);
@@ -1272,7 +1281,7 @@ async function renderFront(which) {
     return;
   }
   $('#front').innerHTML = `
-    <div class="chap-tools"><button class="btn" id="dedPlay" type="button">▶ 朗讀獻詞 Read（Fable）</button></div>
+    <div class="chap-tools"><button class="btn" id="dedPlay" type="button">▶ 朗讀獻詞 Read（${kv().name}）</button></div>
     <div class="ded">${fr.dedication.map((p, i) => `<div class="ded-p${i === 0 ? ' ded-head' : ''}" id="dp${i}">
       <button class="play" type="button" data-i="${i}" aria-label="從這一段朗讀">▶</button><div class="vtext">${fmtFront(p.t)}</div></div>`).join('')}</div>`;
   const btn = $('#dedPlay');
@@ -1280,14 +1289,14 @@ async function renderFront(which) {
     const t = dedAudio.currentTime; let cur = -1;
     if (dedParas) dedParas.forEach(([i, st, en]) => { if (t >= st - 0.05 && t < en + 0.6) cur = i; });
     document.querySelectorAll('.ded-p').forEach(el => el.classList.toggle('playing', el.id === 'dp' + cur));
-    if (btn) btn.textContent = dedAudio.paused ? '▶ 朗讀獻詞 Read（Fable）' : '❚❚ 暫停 Pause';
+    if (btn) btn.textContent = dedAudio.paused ? `▶ 朗讀獻詞 Read（${kv().name}）` : '❚❚ 暫停 Pause';
   };
   const start = async idx => {
     player.stop();
     try {
-      if (!dedParas) { const r = await fetch(`${FABLE_BASE.ot}00/dedication.json`); if (!r.ok) throw new Error(); dedParas = (await r.json()).paras; }
+      if (!dedParas) { const r = await fetch(`${kv().base.ot}00/dedication.json`); if (!r.ok) throw new Error(); dedParas = (await r.json()).paras; }
     } catch (e) { toast('獻詞朗讀需要網路。 Needs a connection.'); return; }
-    if (!dedAudio.src) dedAudio.src = `${FABLE_BASE.ot}00/dedication.m4a`;
+    if (!dedAudio.src) dedAudio.src = `${kv().base.ot}00/dedication.m4a`;
     const from = idx != null ? dedParas[idx][1] : null;
     const seek = () => { try { dedAudio.currentTime = from; } catch (e) { } };
     if (from != null) { if (dedAudio.readyState >= 1) seek(); else dedAudio.addEventListener('loadedmetadata', seek, { once: true }); }
