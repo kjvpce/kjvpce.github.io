@@ -177,7 +177,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.020';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.021';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -417,6 +417,7 @@ const player = {
     const contiguous = same && !a.paused && Math.abs(a.currentTime - seg.start) < 0.8;
     if (!same) a.src = url;
     this.segEnd = seg.end;
+    try { a.defaultPlaybackRate = a.playbackRate = settings.rate || 1; } catch (e) { }
     a.onended = () => { if (tk === this.token) this.finishReal(tk); };
     a.onerror = () => {
       if (tk !== this.token) return;
@@ -898,6 +899,10 @@ async function renderChapter(b, c, v) {
       <button class="btn" id="playAll" type="button">▶ 播放 Play</button>
       <a class="btn ghost" href="#/b/${b}" style="text-decoration:none">選章 Chapters</a>
     </div>
+    <div class="voicebar">
+      <label class="vb-voice">聲音 <select id="qVoice" aria-label="朗讀聲音 Voice">${voiceOptions()}</select></label>
+      <label class="vb-rate">速度 <input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}"> <span id="qRateV">${Number(settings.rate).toFixed(1)}×</span></label>
+    </div>
     <ol class="verses" id="verses"><li class="muted">載入中… Loading</li></ol>
     <div class="chap-nav">
       ${prevChap(b, c) ? `<a class="btn ghost" style="text-decoration:none" href="#/c/${prevChap(b, c).join('/')}">‹ 上一章 Prev</a>` : '<span></span>'}
@@ -923,6 +928,7 @@ async function renderChapter(b, c, v) {
       <button class="star${isBookmarked(b, c, n2) ? ' on' : ''}" type="button" data-v="${n2}" aria-label="書籤">${isBookmarked(b, c, n2) ? '★' : '☆'}</button>
     </li>`).join('') + tail;
   setupSelection(b, c, data);
+  setupVoiceBar();
   $('#verses').onclick = e => {
     if (Date.now() < sel.suppressUntil) return;
     const row = e.target.closest('.verse');
@@ -1152,7 +1158,7 @@ async function renderSettings() {
       <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲，預先錄好，需要網路或先下載該卷。<br>Scourby：真人朗讀，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
       <div class="muted" style="font-size:13px;margin-bottom:6px">手機語音的聲音 Device voice：</div>
       <select id="voiceSel" style="width:100%"></select>
-      <div style="margin:12px 0 8px">速度 Speed：<b id="rateVal">${settings.rate}</b>×</div>
+      <div style="margin:12px 0 8px">速度 Speed：<b id="rateVal">${settings.rate}</b>×<span class="muted" style="font-size:13px">（所有聲音都適用，讀經頁也可以直接調）</span></div>
       <div class="seg" id="rateSeg">${[0.8, 0.9, 1, 1.1, 1.25].map(r => `<button type="button" data-r="${r}" class="${settings.rate === r ? 'on' : ''}">${r}</button>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="voiceTest" type="button">▶ 試聽 Test</button></div>
       <div class="muted" style="font-size:13px;margin-top:6px">手機語音可選的聲音依裝置而不同。 Device voices vary by phone.</div>
@@ -1193,6 +1199,7 @@ async function renderSettings() {
   $('#voiceSel').onchange = e => { settings.ttsVoice = e.target.value; saveSettings(); player.stop(); };
   $('#rateSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
     settings.rate = +btn.dataset.r; saveSettings(); $('#rateVal').textContent = settings.rate;
+    try { realAudio.playbackRate = realAudio.defaultPlaybackRate = settings.rate; } catch (e) { }
     $('#rateSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
   });
   if ($('#voiceSeg')) $('#voiceSeg').querySelectorAll('button').forEach(btn => btn.onclick = () => {
@@ -1249,6 +1256,33 @@ async function downloadAll() {
   const b2 = $('#dlAll'); if (b2) { b2.disabled = false; b2.textContent = '下載全本 Save all'; }
   toast(failed ? `有 ${failed} 卷失敗，請再按一次。 ${failed} failed, tap again.` : '全本已存好，可離線閱讀。 Saved for offline use.', 5000);
 }
+
+// 讀經頁上的「聲音」選單：預錄 AI、真人、手機內建（每一種英文語音都列出來）
+function voiceOptions() {
+  const cur = settings.voice === 'ai' ? 'dev:' + (settings.ttsVoice || (pickVoice() || {}).voiceURI || '') : settings.voice;
+  const opt = (v, t) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
+  const dev = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^en/i.test(v.lang));
+  return `<optgroup label="預錄 AI 朗讀">${opt('fable', 'Fable（英式男聲）')}${opt('emma', 'Emma（英式女聲）')}</optgroup>`
+    + `<optgroup label="真人朗讀">${opt('real', 'Scourby' + (MyRec.count() ? '' : '（需先匯入）'))}</optgroup>`
+    + `<optgroup label="手機內建語音（${dev.length}）">${dev.map(v => opt('dev:' + v.voiceURI, `${v.name}（${v.lang}）`)).join('')}</optgroup>`;
+}
+function setupVoiceBar() {
+  const sel = $('#qVoice'), rng = $('#qRate');
+  if (!sel || !rng) return;
+  sel.onchange = () => {
+    const v = sel.value;
+    if (v.startsWith('dev:')) { settings.voice = 'ai'; settings.ttsVoice = v.slice(4); }
+    else { settings.voice = v; if (v === 'fable' || v === 'emma') settings.ai2 = v; }
+    saveSettings(); player.stop(); resetDedication();
+    if (v === 'real' && !MyRec.count()) toast(`還沒匯入 Scourby，會先用 ${kv().name} 朗讀。請到設定匯入。`, 4000);
+  };
+  rng.oninput = () => {
+    settings.rate = Math.round(+rng.value * 10) / 10; saveSettings();
+    $('#qRateV').textContent = settings.rate.toFixed(1) + '×';
+    try { realAudio.playbackRate = realAudio.defaultPlaybackRate = settings.rate; } catch (e) { }
+  };
+}
+if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', () => { const sel = document.getElementById('qVoice'); if (sel) sel.innerHTML = voiceOptions(); });
 
 /* ---------- 書名頁、獻詞（取自 KJPCE） ---------- */
 let frontData = null;

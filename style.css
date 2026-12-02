@@ -293,3 +293,6 @@ body.pk-open { overflow: hidden; }
 .player-btns .pb-loop.on { opacity: 1; background: var(--accent); color: var(--accent-fg); }
 #voiceSeg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 #voiceSeg button { white-space: nowrap; padding: 8px 4px; }
+.voicebar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -4px 0 10px; font-size: 14px; color: var(--muted); }
+.voicebar select { font: inherit; font-size: 14px; max-width: 230px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.voicebar input[type=range] { width: 110px; vertical-align: middle; accent-color: var(--accent); }
