@@ -148,7 +148,7 @@ const KVOICES = {
   fable: { name: 'Fable', base: { ot: '/audio-ot/', nt: '/audio-nt/' }, cache: 'fable-v1', key: 'ft2' },
   emma: { name: 'Emma', base: { ot: '/audio-emma-ot/', nt: '/audio-emma-nt/' }, cache: 'emma-v1', key: 'ft3e' }
 };
-// 目前用哪一個預錄聲音（選 Scourby 時，沒有錄音的地方也用它）
+// 目前用哪一個預錄聲音（選「我的錄音」時，沒有錄音的地方也用它）
 const kv = () => KVOICES[settings.voice === 'emma' || (settings.voice !== 'fable' && settings.ai2 === 'emma') ? 'emma' : 'fable'];
 const fableUrl = (b, c, ext) => `${kv().base[b < 39 ? 'ot' : 'nt']}${String(b + 1).padStart(2, '0')}/${String(c).padStart(3, '0')}${ext}`;
 const fableMem = new Map();
@@ -169,7 +169,7 @@ async function getFableTimings(b, c) {
   fableMem.set(key, m);
   return m;
 }
-// 這一卷用哪一種聲音：fable（預設）、real（自己匯入的 Scourby）、ai（手機內建）
+// 這一卷用哪一種聲音：fable（預設）、real（使用者自己匯入的錄音）、ai（手機內建）
 function voiceFor(b) {
   if (settings.voice === 'ai') return 'ai';
   if (settings.voice === 'real' && MyRec.has(b)) return 'real';
@@ -177,7 +177,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.021';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.022';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -409,7 +409,7 @@ const player = {
 
   },
   playReal(it, seg, tm, tk, url, mode) {
-    const label = mode === 'fable' ? `Reading · ${kv().name}` : 'Reading · Scourby';
+    const label = mode === 'fable' ? `Reading · ${kv().name}` : 'Reading · My Recording';
     const a = realAudio;
     if (this.audio && this.audio !== a) { try { this.audio.pause(); } catch (e) { } }
     this.audio = a;
@@ -1152,10 +1152,10 @@ async function renderSettings() {
       <div class="seg" id="voiceSeg" style="margin-bottom:6px">
         <button type="button" data-voice="fable" class="${settings.voice === 'fable' ? 'on' : ''}">Fable（男）</button>
         <button type="button" data-voice="emma" class="${settings.voice === 'emma' ? 'on' : ''}">Emma（女）</button>
-        <button type="button" data-voice="real" class="${settings.voice === 'real' ? 'on' : ''}">Scourby</button>
+        <button type="button" data-voice="real" class="${settings.voice === 'real' ? 'on' : ''}">我的錄音 My Recording</button>
         <button type="button" data-voice="ai" class="${settings.voice === 'ai' ? 'on' : ''}">手機 Device</button>
       </div>
-      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲，預先錄好，需要網路或先下載該卷。<br>Scourby：真人朗讀，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
+      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲，預先錄好，需要網路或先下載該卷。<br>我的錄音：你自己匯入的真人朗讀錄音，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
       <div class="muted" style="font-size:13px;margin-bottom:6px">手機語音的聲音 Device voice：</div>
       <select id="voiceSel" style="width:100%"></select>
       <div style="margin:12px 0 8px">速度 Speed：<b id="rateVal">${settings.rate}</b>×<span class="muted" style="font-size:13px">（所有聲音都適用，讀經頁也可以直接調）</span></div>
@@ -1263,7 +1263,7 @@ function voiceOptions() {
   const opt = (v, t) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
   const dev = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^en/i.test(v.lang));
   return `<optgroup label="預錄 AI 朗讀">${opt('fable', 'Fable（英式男聲）')}${opt('emma', 'Emma（英式女聲）')}</optgroup>`
-    + `<optgroup label="真人朗讀">${opt('real', 'Scourby' + (MyRec.count() ? '' : '（需先匯入）'))}</optgroup>`
+    + `<optgroup label="真人朗讀">${opt('real', '我的錄音 My Recording' + (MyRec.count() ? '' : '（需先匯入）'))}</optgroup>`
     + `<optgroup label="手機內建語音（${dev.length}）">${dev.map(v => opt('dev:' + v.voiceURI, `${v.name}（${v.lang}）`)).join('')}</optgroup>`;
 }
 function setupVoiceBar() {
@@ -1274,7 +1274,7 @@ function setupVoiceBar() {
     if (v.startsWith('dev:')) { settings.voice = 'ai'; settings.ttsVoice = v.slice(4); }
     else { settings.voice = v; if (v === 'fable' || v === 'emma') settings.ai2 = v; }
     saveSettings(); player.stop(); resetDedication();
-    if (v === 'real' && !MyRec.count()) toast(`還沒匯入 Scourby，會先用 ${kv().name} 朗讀。請到設定匯入。`, 4000);
+    if (v === 'real' && !MyRec.count()) toast(`還沒匯入錄音，會先用 ${kv().name} 朗讀。請到設定的「我的錄音」匯入。`, 4000);
   };
   rng.oninput = () => {
     settings.rate = Math.round(+rng.value * 10) / 10; saveSettings();
