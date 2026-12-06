@@ -1,5 +1,5 @@
 // 離線支援：存下 app 本身（經文資料檔由 app 存在 IndexedDB）
-const VERSION = 'v1.022';
+const VERSION = 'v1.023';
 const SHELL = 'shell-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'books.js', 'poj.js', 'picker.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
@@ -12,10 +12,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (url.origin === location.origin && /^\/audio-(emma-)?(ot|nt)\//.test(url.pathname)) {
+  if (url.origin === location.origin && /^\/audio-((emma|michael|heart)-)?(ot|nt)\//.test(url.pathname)) {
     if (url.pathname.endsWith('.m4a')) {
       // Fable 朗讀：有下載過就用存檔（支援從中間開始播），沒有就走網路
-      e.respondWith(caches.open(url.pathname.startsWith('/audio-emma-') ? 'emma-v1' : 'fable-v1').then(c => c.match(url.href)).then(async hit => {
+      e.respondWith(caches.open((/^\/audio-(emma|michael|heart)-/.exec(url.pathname) || [0, 'fable'])[1] + '-v1').then(c => c.match(url.href)).then(async hit => {
         if (!hit) return fetch(e.request);
         const range = e.request.headers.get('range');
         if (!range) return hit;
