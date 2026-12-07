@@ -320,3 +320,7 @@ body.pk-open { overflow: hidden; }
   .sb-tools select { max-width: 190px; }
   .sb-brk { display: block; flex-basis: 100%; height: 0; }
 }
+
+/* 首頁最下面的瀏覽人次 */
+.visits { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.visits b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }

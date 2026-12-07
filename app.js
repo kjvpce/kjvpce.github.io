@@ -179,7 +179,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.024';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.025';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -669,6 +669,22 @@ function chapterList(fromBook, toBook) {
 }
 function playBooks(fromBook, toBook, label) { location.hash = `#/c/${fromBook}/1`; player.start([], label, chapterList(fromBook, toBook)); }
 
+/* 首頁最下面的瀏覽人次（GoatCounter，免費、不用 cookie） */
+const GC_CODE = 'kjvpce';
+let visitCount = null;
+async function showVisits() {
+  const box = document.getElementById('visits'); if (!box) return;
+  try {
+    if (visitCount == null) {
+      const r = await fetch(`https://${GC_CODE}.goatcounter.com/counter/TOTAL.json`);
+      if (!r.ok) return;
+      visitCount = (await r.json()).count;
+    }
+    const el = document.getElementById('visits'); if (!el) return;
+    document.getElementById('visitN').textContent = visitCount; el.hidden = false;
+  } catch (e) { }
+}
+
 /* 讓讀經頁的書卷列剛好貼在上排標題下面（上排高度會因提示文字而變） */
 (() => {
   const tb = document.querySelector('.topbar');
@@ -817,7 +833,8 @@ function renderHome() {
     ${last ? `<p><a href="#/c/${last.b}/${last.c}">繼續閱讀 Continue：${esc(BOOK_EN_NAME[last.b])} ${last.c}｜${esc(BOOKS[last.b][1])}</a></p>` : ''}
     <h2>舊約 Old Testament（39）</h2><div class="hgrid">${grid(0, OT_COUNT)}</div>
     <h2>新約 New Testament（27）</h2><div class="hgrid">${grid(OT_COUNT, 66)}</div>
-    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart，Apache 2.0）</footer>`;
+    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart，Apache 2.0）<div class="visits" id="visits" hidden>瀏覽人次 Visits：<b id="visitN"></b></div></footer>`;
+  showVisits();
   $('#jumpBtn').onclick = () => openJump(last ? { b: last.b, c: last.c } : null);
   fitBookNames();
   setupRangeBox();
