@@ -179,7 +179,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.027';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.028';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -906,6 +906,8 @@ async function renderChapter(b, c, v) {
       <label class="vb-voice">聲音 <select id="qVoice" aria-label="朗讀聲音 Voice">${voiceOptions()}</select></label>
       <span class="vb-rate"><button type="button" class="rate-btn" id="qRateBtn" aria-label="速度 Speed" aria-expanded="false">速度 <b id="qRateV">${Number(settings.rate).toFixed(1)}×</b></button>
         <span class="rate-pop" id="qRatePop" hidden><input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}" aria-label="速度 Speed"></span></span>
+      <span class="vb-rate vb-fs"><button type="button" class="rate-btn" id="qFsBtn" aria-label="字級 Text size" aria-expanded="false">字級 <b id="qFsV">${settings.fs}</b></button>
+        <span class="rate-pop" id="qFsPop" hidden><span class="fs-a sm">A</span><input type="range" id="qFs" min="14" max="32" step="1" value="${settings.fs}" aria-label="字級 Text size"><span class="fs-a lg">A</span></span></span>
      </div>
     </div>
     <ol class="verses" id="verses"><li class="muted">載入中… Loading</li></ol>
@@ -1295,16 +1297,21 @@ function setupVoiceBar() {
   };
   const cb = $('#qCont');
   if (cb) cb.onchange = () => { settings.cont = cb.checked; saveSettings(); };
-  const rb = $('#qRateBtn'), pop = $('#qRatePop');
-  if (rb && pop) {
+  // 「速度」「字級」按鈕：點一下打開滑桿，點別的地方關起來
+  const popBtn = (btnId, popId) => {
+    const rb = $(btnId), pop = $(popId); if (!rb || !pop) return;
+    const wrap = rb.parentElement;
     const close = () => { pop.hidden = true; rb.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
-    const outside = ev => { if (!ev.target.closest('.vb-rate')) close(); };
+    const outside = ev => { if (!wrap.contains(ev.target)) close(); };
     rb.onclick = () => {
       if (!pop.hidden) { close(); return; }
       pop.hidden = false; rb.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', outside, true);
     };
-  }
+  };
+  popBtn('#qRateBtn', '#qRatePop'); popBtn('#qFsBtn', '#qFsPop');
+  const fsr = $('#qFs');
+  if (fsr) fsr.oninput = () => { settings.fs = +fsr.value; saveSettings(); $('#qFsV').textContent = settings.fs; };
   rng.oninput = () => {
     settings.rate = Math.round(+rng.value * 10) / 10; saveSettings();
     $('#qRateV').textContent = settings.rate.toFixed(1) + '×';

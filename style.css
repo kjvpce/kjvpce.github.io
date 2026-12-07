@@ -320,3 +320,11 @@ body.pk-open { overflow: hidden; }
   .sb-tools select { max-width: 190px; }
   .sb-brk { display: block; flex-basis: 100%; height: 0; }
 }
+
+/* 讀經頁「字級」：跟速度一樣點開才出現滑桿，左小 A、右大 A */
+.vb-fs .rate-pop { display: flex; align-items: center; gap: 8px; }
+.vb-fs .rate-pop[hidden] { display: none; }
+.fs-a { color: var(--muted); font-family: Georgia, serif; line-height: 1; }
+.fs-a.sm { font-size: 13px; } .fs-a.lg { font-size: 22px; }
+@media (max-width: 480px) { .sb-tools select { max-width: 150px; } }
+@media (min-width: 481px) { .sb-tools { gap: 6px 10px; } .sb-tools select { max-width: 165px; } }
