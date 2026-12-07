@@ -214,7 +214,7 @@ body.pk-open { overflow: hidden; }
 .hb .fz { font-size: 12px; line-height: 1.25; color: var(--muted); max-width: 100%; white-space: nowrap; }
 
 /* 讀經頁：固定在上排下面的書卷列（英文／中文書名＋上一章／下一章） */
-.subbar { position: sticky; top: var(--tb, 52px); z-index: 9; display: flex; align-items: center; gap: 8px;
+.subbar { position: sticky; top: var(--tb, 52px); z-index: 9; display: flex; flex-direction: column; gap: 6px;
   margin: -16px -16px 12px; padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--line);
   box-shadow: 0 2px 6px rgba(0,0,0,.06); }
 .sb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
@@ -226,7 +226,7 @@ body.pk-open { overflow: hidden; }
 .sb-nav { flex-shrink: 0; width: 38px; height: 34px; border-radius: 8px; border: 1px solid var(--accent); background: transparent;
   color: var(--accent); font-size: 20px; line-height: 1; padding: 0; }
 .sb-nav:disabled { opacity: .3; }
-.verse { scroll-margin-top: calc(var(--tb, 52px) + 70px); }
+.verse { scroll-margin-top: calc(var(--tb, 52px) + var(--sbh, 130px) + 8px); }
 
 /* 上排標題：英文在上、中文在下 */
 .brand { display: flex; flex-direction: column; line-height: 1.15; }
@@ -296,3 +296,27 @@ body.pk-open { overflow: hidden; }
 .voicebar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -4px 0 10px; font-size: 14px; color: var(--muted); }
 .voicebar select { font: inherit; font-size: 14px; max-width: 230px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
 .voicebar input[type=range] { width: 110px; vertical-align: middle; accent-color: var(--accent); }
+
+/* 讀經頁：播放／選章／聲音／速度 跟著書卷列一起固定在上面 */
+.sb-row { display: flex; align-items: center; gap: 8px; }
+.sb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--muted); }
+.sb-tools .btn { padding: 6px 12px; font-size: 14px; }
+.sb-tools select { font: inherit; font-size: 14px; max-width: 200px; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.sb-brk { display: none; }
+.vb-cont { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--fg); }
+.vb-cont input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.vb-rate { position: relative; }
+.rate-btn { font: inherit; font-size: 14px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+.rate-btn b { color: var(--fg); font-weight: 600; }
+.rate-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 12; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.rate-pop[hidden] { display: none; }
+.rate-pop input[type=range] { width: 160px; vertical-align: middle; accent-color: var(--accent); }
+.sb-tools label { white-space: nowrap; }
+@media (max-width: 480px) {
+  .sb-tools { gap: 6px 8px; font-size: 13px; }
+  .sb-tools .btn { padding: 5px 10px; font-size: 13.5px; }
+  .sb-tools select { max-width: 150px; font-size: 13px; padding: 4px 4px; }
+  .rate-btn { font-size: 13px; padding: 4px 6px; }
+  .sb-tools select { max-width: 190px; }
+  .sb-brk { display: block; flex-basis: 100%; height: 0; }
+}

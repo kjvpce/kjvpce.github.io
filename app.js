@@ -179,7 +179,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.023';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.024';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -890,20 +890,23 @@ async function renderChapter(b, c, v) {
   store.set('last', { b, c });
   view().innerHTML = `
     <div class="subbar" id="subbar">
+     <div class="sb-row">
       <button class="sb-title" id="chapTitle" type="button" aria-label="選擇書卷、章、節">
         <span class="sb-zh"><h1>${esc(BOOK_EN_NAME[b])} ${c}</h1><span class="caret">▾</span></span>
         <span class="sb-en">${esc(full)} 第 ${c} 章</span>
       </button>
       <button class="sb-nav" id="sbPrev" type="button" aria-label="上一章"${prevChap(b, c) ? '' : ' disabled'}>‹</button>
       <button class="sb-nav" id="sbNext" type="button" aria-label="下一章"${nextChap(b, c) ? '' : ' disabled'}>›</button>
-    </div>
-    <div class="chap-tools">
+     </div>
+     <div class="sb-tools">
       <button class="btn" id="playAll" type="button">▶ 播放 Play</button>
       <a class="btn ghost" href="#/b/${b}" style="text-decoration:none">選章 Chapters</a>
-    </div>
-    <div class="voicebar">
+      <label class="vb-cont" title="點某一節的 ▶ 後，接著唸到本章結束"><input type="checkbox" id="qCont"${settings.cont ? ' checked' : ''}> 續讀 Read on</label>
+      <span class="sb-brk"></span>
       <label class="vb-voice">聲音 <select id="qVoice" aria-label="朗讀聲音 Voice">${voiceOptions()}</select></label>
-      <label class="vb-rate">速度 <input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}"> <span id="qRateV">${Number(settings.rate).toFixed(1)}×</span></label>
+      <span class="vb-rate"><button type="button" class="rate-btn" id="qRateBtn" aria-label="速度 Speed" aria-expanded="false">速度 <b id="qRateV">${Number(settings.rate).toFixed(1)}×</b></button>
+        <span class="rate-pop" id="qRatePop" hidden><input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}" aria-label="速度 Speed"></span></span>
+     </div>
     </div>
     <ol class="verses" id="verses"><li class="muted">載入中… Loading</li></ol>
     <div class="chap-nav">
@@ -911,6 +914,7 @@ async function renderChapter(b, c, v) {
       ${nextChap(b, c) ? `<a class="btn ghost" style="text-decoration:none" href="#/c/${nextChap(b, c).join('/')}">Next 下一章 ›</a>` : '<span></span>'}
     </div>`;
   $('#chapTitle').onclick = () => openJump({ b, c });
+  { const sbEl = $('#subbar'), setH = () => document.documentElement.style.setProperty('--sbh', sbEl.offsetHeight + 'px'); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(sbEl); }
   $('#sbPrev').onclick = () => { const p = prevChap(b, c); if (p) location.hash = `#/c/${p[0]}/${p[1]}`; };
   $('#sbNext').onclick = () => { const n2 = nextChap(b, c); if (n2) location.hash = `#/c/${n2[0]}/${n2[1]}`; };
   $('#playAll').onclick = async () => {
@@ -931,14 +935,23 @@ async function renderChapter(b, c, v) {
     </li>`).join('') + tail;
   setupSelection(b, c, data);
   setupVoiceBar();
-  $('#verses').onclick = e => {
+  $('#verses').onclick = async e => {
     if (Date.now() < sel.suppressUntil) return;
     const row = e.target.closest('.verse');
     if (sel.active) { if (row) toggleSel(+row.id.slice(1)); return; }
     const p = e.target.closest('.play'), s = e.target.closest('.star');
     if (p) {
       const vv = p.dataset.v === 's' ? 's' : +p.dataset.v, cur = player.current();
-      if (cur && cur.b === b && cur.c === c && cur.v === vv && player.queue.length === 1) { player.stop(); return; }
+      if (cur && cur.b === b && cur.c === c && cur.v === vv && (player.queue.length === 1 || settings.cont)) { player.stop(); return; }
+      if (settings.cont) {
+        // 「續讀至章末」打勾：從這一節唸到本章最後（含附註）
+        try {
+          const all = await buildRange({ b, c1: c, c2: c, v1: null, v2: null, isRange: true });
+          const i = all.findIndex(x => x.v === vv);
+          player.start(i >= 0 ? all.slice(i) : [{ b, c, v: vv }], refLabel(b, c));
+        } catch (err) { toast(err.message); }
+        return;
+      }
       player.start([{ b, c, v: vv }], refLabel(b, c, vv));
     } else if (s) {
       const on = toggleBookmark(b, c, +s.dataset.v);
@@ -1280,6 +1293,18 @@ function setupVoiceBar() {
     saveSettings(); player.stop(); resetDedication();
     if (v === 'real' && !MyRec.count()) toast(`還沒匯入錄音，會先用 ${kv().name} 朗讀。請到設定的「我的錄音」匯入。`, 4000);
   };
+  const cb = $('#qCont');
+  if (cb) cb.onchange = () => { settings.cont = cb.checked; saveSettings(); };
+  const rb = $('#qRateBtn'), pop = $('#qRatePop');
+  if (rb && pop) {
+    const close = () => { pop.hidden = true; rb.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
+    const outside = ev => { if (!ev.target.closest('.vb-rate')) close(); };
+    rb.onclick = () => {
+      if (!pop.hidden) { close(); return; }
+      pop.hidden = false; rb.setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', outside, true);
+    };
+  }
   rng.oninput = () => {
     settings.rate = Math.round(+rng.value * 10) / 10; saveSettings();
     $('#qRateV').textContent = settings.rate.toFixed(1) + '×';
