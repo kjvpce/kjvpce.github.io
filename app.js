@@ -179,7 +179,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.028';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.029';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -593,6 +593,10 @@ function markPlaying(it) {
 $('#playerPause').onclick = () => player.togglePause();
 // 播放鍵圖示
 const ICON = {
+  // 讀經頁工具列：用圖示代替漢字，非漢字圈的人也看得懂
+  gauge: '<svg class="ti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4a9 9 0 0 0-9 9c0 1.9.6 3.7 1.6 5.2h14.8A9 9 0 0 0 12 4zm0 2a7 7 0 0 1 6.3 10.2H5.7A7 7 0 0 1 12 6z" fill="currentColor"/><path d="M12.9 14.2a1.4 1.4 0 1 1-1.8-2.1l5-3.6z" fill="currentColor"/></svg>',
+  textsize: '<svg class="ti" viewBox="0 0 24 24" width="20" height="18" aria-hidden="true"><path d="M2 20l4.2-11h1.6L12 20h-1.9l-1-2.8H4.9L3.9 20zm3.5-4.4h3l-1.5-4.2z" fill="currentColor"/><path d="M12.5 20 17.6 5h1.8L24.5 20h-2.1l-1.3-3.8h-5.4L14.5 20zm4.3-5.6h4l-2-6z" fill="currentColor"/></svg>',
+  speaker: '<svg class="ti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',
   loop: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z" fill="currentColor"/></svg>',
@@ -903,10 +907,10 @@ async function renderChapter(b, c, v) {
       <a class="btn ghost" href="#/b/${b}" style="text-decoration:none">選章 Chapters</a>
       <label class="vb-cont" title="點某一節的 ▶ 後，接著唸到本章結束"><input type="checkbox" id="qCont"${settings.cont ? ' checked' : ''}> 續讀 Read on</label>
       <span class="sb-brk"></span>
-      <label class="vb-voice">聲音 <select id="qVoice" aria-label="朗讀聲音 Voice">${voiceOptions()}</select></label>
-      <span class="vb-rate"><button type="button" class="rate-btn" id="qRateBtn" aria-label="速度 Speed" aria-expanded="false">速度 <b id="qRateV">${Number(settings.rate).toFixed(1)}×</b></button>
-        <span class="rate-pop" id="qRatePop" hidden><input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}" aria-label="速度 Speed"></span></span>
-      <span class="vb-rate vb-fs"><button type="button" class="rate-btn" id="qFsBtn" aria-label="字級 Text size" aria-expanded="false">字級 <b id="qFsV">${settings.fs}</b></button>
+      <label class="vb-voice" title="聲音 Voice">${ICON.speaker}<select id="qVoice" aria-label="朗讀聲音 Voice">${voiceOptions()}</select></label>
+      <span class="vb-rate"><button type="button" class="rate-btn" id="qRateBtn" aria-label="速度 Speed" title="速度 Speed" aria-expanded="false">${ICON.gauge}<b id="qRateV">${Number(settings.rate).toFixed(1)}×</b></button>
+        <span class="rate-pop rp-flex" id="qRatePop" hidden><span class="rp-end">0.6×</span><input type="range" id="qRate" min="0.6" max="1.4" step="0.1" value="${settings.rate}" aria-label="速度 Speed"><span class="rp-end">1.4×</span></span></span>
+      <span class="vb-rate vb-fs"><button type="button" class="rate-btn" id="qFsBtn" aria-label="字級 Text size" title="字級 Text size" aria-expanded="false">${ICON.textsize}<b id="qFsV">${settings.fs}</b></button>
         <span class="rate-pop" id="qFsPop" hidden><span class="fs-a sm">A</span><input type="range" id="qFs" min="14" max="32" step="1" value="${settings.fs}" aria-label="字級 Text size"><span class="fs-a lg">A</span></span></span>
      </div>
     </div>
