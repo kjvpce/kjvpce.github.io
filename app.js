@@ -143,12 +143,13 @@ async function getTimings(b, c) {
 }
 
 /* ---------- AI 朗讀錄音（Kokoro 英式男聲 Fable，放在 kjvpce/audio-ot、audio-nt） ---------- */
-// 四種預錄的 AI 聲音：Fable（英式男聲）、Emma（英式女聲）、Michael（美式男聲）、Heart（美式女聲）
+// 五種預錄的 AI 聲音：Fable（英式男聲）、Emma（英式女聲）、Michael（美式男聲）、Heart（美式女聲）、Elder（英式長者男聲，Lewis＋Onyx 混合）
 const KVOICES = {
   fable: { name: 'Fable', base: { ot: '/audio-ot/', nt: '/audio-nt/' }, cache: 'fable-v1', key: 'ft2' },
   emma: { name: 'Emma', base: { ot: '/audio-emma-ot/', nt: '/audio-emma-nt/' }, cache: 'emma-v1', key: 'ft3e' },
   michael: { name: 'Michael', base: { ot: '/audio-michael-ot/', nt: '/audio-michael-nt/' }, cache: 'michael-v1', key: 'ft4m' },
-  heart: { name: 'Heart', base: { ot: '/audio-heart-ot/', nt: '/audio-heart-nt/' }, cache: 'heart-v1', key: 'ft4h' }
+  heart: { name: 'Heart', base: { ot: '/audio-heart-ot/', nt: '/audio-heart-nt/' }, cache: 'heart-v1', key: 'ft4h' },
+  elder: { name: 'Elder', base: { ot: '/audio-elder-ot/', nt: '/audio-elder-nt/' }, cache: 'elder-v1', key: 'ft5e' }
 };
 // 目前用哪一個預錄聲音（選「我的錄音」時，沒有錄音的地方也用它）
 const kv = () => KVOICES[KVOICES[settings.voice] ? settings.voice : (KVOICES[settings.ai2] ? settings.ai2 : 'fable')];
@@ -179,7 +180,7 @@ function voiceFor(b) {
 }
 
 /* ---------- 我的錄音：使用者自己匯入、只存在這台裝置（不會上傳） ---------- */
-const APP_VER = 'v1.029';  // 版本編號：v1.XXX，遇到 13 跳過
+const APP_VER = 'v1.030';  // 版本編號：v1.XXX，遇到 13 跳過
 const MyRec = {
   books: new Set(), urls: new Map(), tm: null, ready: null, where: new Map(),
   CACHE: 'myrec-v1', key: b => `myrec/${String(b + 1).padStart(2, '0')}.opus`,
@@ -821,7 +822,7 @@ function renderHome() {
     ${last ? `<p><a href="#/c/${last.b}/${last.c}">繼續閱讀 Continue：${esc(BOOK_EN_NAME[last.b])} ${last.c}｜${esc(BOOKS[last.b][1])}</a></p>` : ''}
     <h2>舊約 Old Testament（39）</h2><div class="hgrid">${grid(0, OT_COUNT)}</div>
     <h2>新約 New Testament（27）</h2><div class="hgrid">${grid(OT_COUNT, 66)}</div>
-    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart，Apache 2.0）</footer>`;
+    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart、bm_lewis＋am_onyx，Apache 2.0）</footer>`;
   $('#jumpBtn').onclick = () => openJump(last ? { b: last.b, c: last.c } : null);
   fitBookNames();
   setupRangeBox();
@@ -1175,10 +1176,11 @@ async function renderSettings() {
         <button type="button" data-voice="emma" class="${settings.voice === 'emma' ? 'on' : ''}">Emma（英式女）</button>
         <button type="button" data-voice="michael" class="${settings.voice === 'michael' ? 'on' : ''}">Michael（美式男）</button>
         <button type="button" data-voice="heart" class="${settings.voice === 'heart' ? 'on' : ''}">Heart（美式女）</button>
+        <button type="button" data-voice="elder" class="${settings.voice === 'elder' ? 'on' : ''}">Elder（英式長者）</button>
         <button type="button" data-voice="real" class="${settings.voice === 'real' ? 'on' : ''}">我的錄音 My Recording</button>
         <button type="button" data-voice="ai" class="${settings.voice === 'ai' ? 'on' : ''}">手機 Device</button>
       </div>
-      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲；Michael／Heart：AI 美式男聲／女聲。都是預先錄好，需要網路或先下載該卷。<br>我的錄音：你自己匯入的真人朗讀錄音，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
+      <div class="muted" style="font-size:13px;margin-bottom:10px">Fable／Emma：AI 英式男聲／女聲；Michael／Heart：AI 美式男聲／女聲；Elder：AI 英式長者男聲，速度稍慢。都是預先錄好，需要網路或先下載該卷。<br>我的錄音：你自己匯入的真人朗讀錄音，${rc ? `已匯入 ${rc} 卷。` : '需要先在上面「我的錄音」匯入。'}沒有錄音的地方改用 ${kv().name}。<br>手機：用手機內建語音，不需網路。</div>
       <div class="muted" style="font-size:13px;margin-bottom:6px">手機語音的聲音 Device voice：</div>
       <select id="voiceSel" style="width:100%"></select>
       <div style="margin:12px 0 8px">速度 Speed：<b id="rateVal">${settings.rate}</b>×<span class="muted" style="font-size:13px">（所有聲音都適用，讀經頁也可以直接調）</span></div>
@@ -1201,7 +1203,7 @@ async function renderSettings() {
       <div class="progress"><div id="dlBar" style="width:${Math.round(n / 66 * 100)}%"></div></div>
       <div id="dlMsg" class="muted" style="font-size:14px;margin-top:6px"></div>
     </div>
-    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart，Apache 2.0）<br>版本 Version ${APP_VER}</footer>`;
+    <footer class="about">經文 Text：King James Version (1611), Pure Cambridge Edition（公版 Public domain）<br>AI 朗讀 Voice：Kokoro（bm_fable、bf_emma、am_michael、af_heart、bm_lewis＋am_onyx，Apache 2.0）<br>版本 Version ${APP_VER}</footer>`;
   const setFs = d => { settings.fs = Math.min(32, Math.max(14, settings.fs + d)); saveSettings(); $('#fsVal').textContent = settings.fs; };
   $('#fsDown').onclick = () => setFs(-1);
   $('#fsUp').onclick = () => setFs(+1);
@@ -1285,7 +1287,7 @@ function voiceOptions() {
   const cur = settings.voice === 'ai' ? 'dev:' + (settings.ttsVoice || (pickVoice() || {}).voiceURI || '') : settings.voice;
   const opt = (v, t) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
   const dev = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^en/i.test(v.lang));
-  return `<optgroup label="預錄 AI 朗讀">${opt('fable', 'Fable（英式男聲）')}${opt('emma', 'Emma（英式女聲）')}${opt('michael', 'Michael（美式男聲）')}${opt('heart', 'Heart（美式女聲）')}</optgroup>`
+  return `<optgroup label="預錄 AI 朗讀">${opt('fable', 'Fable（英式男聲）')}${opt('emma', 'Emma（英式女聲）')}${opt('michael', 'Michael（美式男聲）')}${opt('heart', 'Heart（美式女聲）')}${opt('elder', 'Elder（英式長者男聲）')}</optgroup>`
     + `<optgroup label="真人朗讀">${opt('real', '我的錄音 My Recording' + (MyRec.count() ? '' : '（需先匯入）'))}</optgroup>`
     + `<optgroup label="手機內建語音（${dev.length}）">${dev.map(v => opt('dev:' + v.voiceURI, `${v.name}（${v.lang}）`)).join('')}</optgroup>`;
 }

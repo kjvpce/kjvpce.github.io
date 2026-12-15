@@ -336,3 +336,4 @@ body.pk-open { overflow: hidden; }
 .rp-flex { display: flex; align-items: center; gap: 8px; }
 .rp-flex[hidden] { display: none; }
 .rp-end { font-size: 12px; color: var(--muted); }
+#voiceSeg button[data-voice="elder"] { grid-column: span 2; }
